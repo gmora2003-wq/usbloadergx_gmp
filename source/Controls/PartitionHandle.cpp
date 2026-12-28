@@ -256,6 +256,36 @@ bool PartitionHandle::IsExisting(u64 lba)
 	return false;
 }
 
+// --- FAT boot sector (host-tested: tests/fat-boot-sector.cpp)
+// A card formatted without a partition table has the FAT volume itself at
+// sector 0. It ends in 55AA like an MBR, so its boot code would be taken for
+// four partition entries with nonsense addresses.
+static bool IsFatBootSector(const u8 *sector)
+{
+	if (sector[0x1FE] != 0x55 || sector[0x1FF] != 0xAA)
+		return false;
+	if (sector[0] != 0xEB && sector[0] != 0xE9)
+		return false;
+	u32 sector_size = sector[0x0B] | (sector[0x0C] << 8);
+	if (sector_size != 512 && sector_size != 1024 && sector_size != 2048 && sector_size != 4096)
+		return false;
+	u8 cluster = sector[0x0D];
+	if (cluster == 0 || (cluster & (cluster - 1)) != 0)
+		return false;
+	if ((sector[0x0E] | sector[0x0F]) == 0 || sector[0x10] == 0 || sector[0x10] > 2)
+		return false;
+	return memcmp(sector + 0x36, "FAT", 3) == 0 || memcmp(sector + 0x52, "FAT", 3) == 0;
+}
+
+static u32 FatSectorCount(const u8 *sector)
+{
+	u32 count = sector[0x13] | (sector[0x14] << 8);
+	if (count == 0)
+		count = sector[0x20] | (sector[0x21] << 8) | (sector[0x22] << 16) | ((u32)sector[0x23] << 24);
+	return count;
+}
+// --- end FAT boot sector
+
 int PartitionHandle::FindPartitions()
 {
 	MASTER_BOOT_RECORD *mbr = (MASTER_BOOT_RECORD *)malloc(MAX_BYTES_PER_SECTOR);
@@ -286,9 +316,19 @@ int PartitionHandle::FindPartitions()
 		return -1;
 	}
 
+	if (IsFatBootSector((const u8 *)mbr))
+	{
+		AddPartition("FAT32", 0, FatSectorCount((const u8 *)mbr), true, 0x0c, 0, MBR);
+		free(mbr);
+		return 0;
+	}
+
 	for (int i = 0; i < 4; i++)
 	{
 		PARTITION_RECORD *partition = (PARTITION_RECORD *)&mbr->partitions[i];
+
+		if (partition->type == 0x00) // empty entry, whatever else it says
+			continue;
 
 		if (partition->type == PARTITION_TYPE_GPT)
 		{

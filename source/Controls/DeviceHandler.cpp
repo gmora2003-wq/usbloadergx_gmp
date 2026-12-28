@@ -215,7 +215,10 @@ bool DeviceHandler::MountSDRetry(const char *when, int attempts)
 		// sd is only kept when the card could be read but nothing on it mounted
 		NoteSD("%s: IOS%d r%d, attempt %d failed (%s), %u ms\n", when, (int)IOS_GetVersion(), (int)IOS_GetRevision(), i,
 			   sd ? sd->GetFSName(0) : "no partitions read", (unsigned)(timer.elapsed() * 1000.f));
+		bool readable = sd != NULL;
 		UnMountSD();
+		if (readable)
+			break; // the card works; trying again would find the same thing
 		NoteSlotStatus();
 		if (i < attempts)
 			usleep(200000);
