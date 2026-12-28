@@ -1400,7 +1400,7 @@ int GameBooter::BootFriivolution(struct discHdr *gameHdr, bool showOptions)
 			found = CheckFile(loaderPath);
 		}
 	}
-	if (!sdReadable)
+	if (!found && !sdReadable)
 	{
 		WindowPrompt(tr("Error:"), tr("The SD card can't be read. Riivolution mods are loaded from it, so insert it and try again."), tr("OK"));
 		return -1;
