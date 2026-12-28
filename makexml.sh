@@ -37,13 +37,13 @@ cat <<EOF > ./HBC/meta.xml
 	<coder>blackb0x</coder>
 	<version>4.0 r$rev_new</version>
 	<release_date>$rev_date</release_date>
-	<!-- to enable arguments change disabled_arguments to arguments -->
-	<disabled_arguments>
+	<!-- start in the cIOS directly: reloading from IOS58 after mounting the drives hangs on the owner's Wii -->
+	<arguments>
 		<arg>--ios=249</arg>
-		<arg>--bootios=58</arg>
+		<arg>--bootios=249</arg>
 		<arg>--usbport=0</arg>
 		<arg>--sdmode=0</arg>
-	</disabled_arguments>
+	</arguments>
 	<ahb_access/>
 	<short_description>Load games from a USB or SD card</short_description>
 	<long_description>"To see a world in a grain of sand,
