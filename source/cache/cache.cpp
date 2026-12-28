@@ -2,6 +2,7 @@
 	Code by Oddx @ GBAtemp.net
 */
 #include <fstream>
+#include <string.h>
 #include <dirent.h>
 #include <zlib.h>
 
@@ -13,7 +14,6 @@
 #include "Channels/channels.h"
 #include "usbloader/GameList.h"
 #include "GameCube/GCGames.h"
-#include "FileOperations/DirList.h"
 #include "wad/nandtitle.h"
 #include "Controls/DeviceHandler.hpp"
 #include "gecko.h"
@@ -25,9 +25,35 @@ void ResetGameHeaderCache()
 
 void GetDirectoryList(const char *path, std::string &list)
 {
-	DirList dir(path, 0, DirList::Files | DirList::Dirs);
-	for (int i = 0; i < dir.GetFilecount(); ++i)
-		list.append(dir.GetFilepath(i));
+	std::string folder(path);
+	if (!folder.empty() && folder.back() == '/')
+		folder.erase(folder.size() - 1);
+	if (folder.size() < 3)
+		return;
+
+	//! A device root needs the slash to be opened, other folders are opened without it
+	bool isRoot = folder.find('/') == std::string::npos;
+	if (isRoot)
+		folder += '/';
+
+	DIR *dir = opendir(folder.c_str());
+	if (!dir)
+		return;
+
+	if (!isRoot)
+		folder += '/';
+
+	//! Only the names matter here. DirList would also stat every entry, and each
+	//! stat has to look the entry up in the folder again.
+	struct dirent *entry;
+	while ((entry = readdir(dir)) != NULL)
+	{
+		if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+			continue;
+		list.append(folder);
+		list.append(entry->d_name);
+	}
+	closedir(dir);
 }
 
 void GetListWBFS(std::string &list)
