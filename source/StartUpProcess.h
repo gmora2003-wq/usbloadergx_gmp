@@ -30,6 +30,7 @@ private:
 	GuiText *titleTxt;
 	GuiText *messageTxt;
 	GuiText *versionTxt;
+	GuiText *quoteTxt;
 	GuiText *cancelTxt;
 	GuiButton *cancelBtn;
 	GuiButton *sdmodeBtn;

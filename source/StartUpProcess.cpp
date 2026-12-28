@@ -50,9 +50,13 @@ StartUpProcess::StartUpProcess()
 	messageTxt->SetAlignment(ALIGN_CENTER, ALIGN_MIDDLE);
 	messageTxt->SetPosition(screenwidth / 2, screenheight / 2 + 60);
 
-	versionTxt = new GuiText(" ", 18, (GXColor){255, 255, 255, 255});
+	quoteTxt = new GuiText("“Iban dos en una moto, y se perdieron unos AirPods”", 18, (GXColor){255, 255, 255, 255});
+	quoteTxt->SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
+	quoteTxt->SetPosition(23, screenheight - 20);
+
+	versionTxt = new GuiText(" ", 14, (GXColor){160, 160, 160, 255});
 	versionTxt->SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
-	versionTxt->SetPosition(23, screenheight - 20);
+	versionTxt->SetPosition(23, screenheight - 42);
 
 // Please don't release unofficial builds w/o tagging them as such
 #if defined(FULLCHANNEL)
@@ -94,6 +98,7 @@ StartUpProcess::~StartUpProcess()
 	delete titleTxt;
 	delete messageTxt;
 	delete versionTxt;
+	delete quoteTxt;
 	delete cancelTxt;
 	delete cancelBtn;
 	delete sdmodeBtn;
@@ -531,6 +536,7 @@ void StartUpProcess::Draw()
 	titleTxt->Draw();
 	messageTxt->Draw();
 	versionTxt->Draw();
+	quoteTxt->Draw();
 	if (drawCancel)
 		cancelTxt->Draw();
 	Menu_Render();

@@ -46,11 +46,11 @@ cat <<EOF > ./HBC/meta.xml
 	</disabled_arguments>
 	<ahb_access/>
 	<short_description>Load games from a USB or SD card</short_description>
-	<long_description>USB Loader GX allows you to install your games to a USB storage device or SD card. You can then boot your games faster, download and use cheats, or apply various patches.
+	<long_description>"To see a world in a grain of sand,
+And a heaven in a wild flower
+Hold Infinity in the palm of your hand
+And Eternity in an hour."
 
-Home:
-https://github.com/wiidev/usbloadergx
-Support:
-https://gbatemp.net/threads/149922</long_description>
+GMP 13/6/03</long_description>
 </app>
 EOF
