@@ -768,7 +768,14 @@ void GameWindow::BootGame(struct discHdr *header)
 	if (header->type == TYPE_GAME_EMUNANDCHAN)
 		gameNandEmuMode = game_cfg->NandEmuMode == INHERIT ? Settings.NandEmuChanMode : game_cfg->NandEmuMode;
 
-	if (game_cfg->loadalternatedol == 2)
+	// Friivolution runs the game itself; cheats, DOL and IOS choices don't apply
+	bool useFriivolution = header->type == TYPE_GAME_WII_IMG && game_cfg->Friivolution != FRIIV_OFF;
+	if (useFriivolution)
+	{
+		ocarinaChoice = OCARINA_OFF;
+		autoIOS = GAME_IOS_AUTO;
+	}
+	else if (game_cfg->loadalternatedol == 2)
 	{
 		char filepath[200];
 		int n = snprintf(filepath, sizeof(filepath), "%s%s.dol", Settings.dolpath, IDfull);

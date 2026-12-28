@@ -35,6 +35,7 @@ class GameBooter
 		static int BootDevolution(struct discHdr *gameHdr);
 		static int BootNintendont(struct discHdr *gameHdr);
 		static int BootNeek(struct discHdr *gameHdr);
+		static int BootFriivolution(struct discHdr *gameHdr, bool showOptions);
 		static void PatchSram(int language, bool patchVideoMode, bool progressive);
 };
 

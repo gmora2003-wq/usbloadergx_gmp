@@ -121,6 +121,14 @@ enum
 	MAX_ON_OFF
 };
 
+enum // Wii games launched through Friivolution (Riivolution mods)
+{
+	FRIIV_OFF,
+	FRIIV_OPTIONS, // stop at Friivolution's page with the mod options
+	FRIIV_DIRECT,  // boot with the options saved last time
+	FRIIV_MAX
+};
+
 enum
 {
 	DEFLICKER_AUTO,

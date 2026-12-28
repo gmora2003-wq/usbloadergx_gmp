@@ -2559,3 +2559,30 @@ msgstr "de"
 
 msgid "seconds left"
 msgstr "segundos restantes"
+
+msgid "Riivolution Mods"
+msgstr "Mods de Riivolution"
+
+msgid "Choose options"
+msgstr "Elegir opciones"
+
+msgid "Launch directly"
+msgstr "Iniciar directamente"
+
+msgid "Friivolution can only load WBFS and ISO files."
+msgstr "Friivolution solo puede cargar archivos WBFS e ISO."
+
+msgid "Friivolution needs the game to be on the first FAT32 partition of an MBR drive."
+msgstr "Friivolution necesita que el juego esté en la primera partición FAT32 de una unidad MBR."
+
+msgid "The path of this game is too long for Friivolution."
+msgstr "La ruta de este juego es demasiado larga para Friivolution."
+
+msgid "Friivolution was not found. Copy it to /apps/friivolution/ on your SD card."
+msgstr "No se encontró Friivolution. Cópialo en /apps/friivolution/ de tu tarjeta SD."
+
+msgid "Please update Friivolution to version 1.02 or newer."
+msgstr "Actualiza Friivolution a la versión 1.02 o posterior."
+
+msgid "Could not read the file"
+msgstr "No se pudo leer el archivo"

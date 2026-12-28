@@ -255,6 +255,7 @@ bool CGameSettings::Save()
 		fprintf(f, "DEVODiscDelay:%d; ", GameList[i].DEVODiscDelay);
 		fprintf(f, "PrivateServer:%d; ", GameList[i].PrivateServer);
 		fprintf(f, "CustomAddress:%s; ", GameList[i].CustomAddress.c_str());
+		fprintf(f, "Friivolution:%d; ", GameList[i].Friivolution);
 		fprintf(f, "Locked:%d;\n", GameList[i].Locked);
 	}
 	fprintf(f, "# END\n");
@@ -393,6 +394,13 @@ bool CGameSettings::SetSetting(GameCFG & game, const char *name, const char *val
 	else if(strcmp(name, "wpadSpeaker") == 0)
 	{
 		game.wpadSpeaker = atoi(value);
+		return true;
+	}
+	else if(strcmp(name, "Friivolution") == 0)
+	{
+		game.Friivolution = atoi(value);
+		if (game.Friivolution < FRIIV_OFF || game.Friivolution >= FRIIV_MAX)
+			game.Friivolution = FRIIV_OFF;
 		return true;
 	}
 	else if(strcmp(name, "Locked") == 0)
@@ -781,4 +789,5 @@ void CGameSettings::SetDefault(GameCFG &game)
 	game.PrivateServer = INHERIT;
 	game.CustomAddress.clear();
 	game.Locked = OFF;
+	game.Friivolution = FRIIV_OFF;
 }

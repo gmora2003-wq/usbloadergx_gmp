@@ -52,6 +52,8 @@
 #include "memory/memory.h"
 #include "utils/StringTools.h"
 #include "homebrewboot/BootHomebrew.h"
+#include "homebrewboot/HomebrewXML.h"
+#include "homebrewboot/FriivConfig.h"
 #include "GameBooter.hpp"
 #include "NandEmu.h"
 #include "SavePath.h"
@@ -295,6 +297,11 @@ int GameBooter::BootGame(struct discHdr *gameHdr, const s8 useOcarina)
 
 	//! Setup game configuration from game settings. If no game settings exist use global/default.
 	GameCFG *game_cfg = GameSettings.GetGameCFG(gameHeader.id);
+
+	//! Riivolution mods: Friivolution runs the game, so none of the settings below apply
+	if (gameHeader.type == TYPE_GAME_WII_IMG && game_cfg->Friivolution != FRIIV_OFF)
+		return BootFriivolution(&gameHeader, game_cfg->Friivolution == FRIIV_OPTIONS);
+
 	u8 videoChoice = game_cfg->video == INHERIT ? Settings.videomode : game_cfg->video;
 	u8 videoPatchDolChoice = game_cfg->videoPatchDol == INHERIT ? Settings.videoPatchDol : game_cfg->videoPatchDol;
 	u8 patchFix480pChoice = game_cfg->patchFix480p == INHERIT ? Settings.patchFix480p : game_cfg->patchFix480p;
@@ -1309,6 +1316,124 @@ int GameBooter::BootDevolution(struct discHdr *gameHdr)
 	LAUNCH_DEVO();
 	_CPU_ISR_Restore(cpu_isr);
 	return 0;
+}
+
+// Is this the partition Friivolution will pick on its own? It only reads the
+// first FAT32 partition of an MBR disk with 512 byte sectors.
+static bool IsFriivolutionPartition(int dev)
+{
+	if (DeviceHandler::GetFilesystemType(dev) != PART_FS_FAT)
+		return false;
+	if (dev == SD)
+		return true; // the loader uses the first FAT partition of the SD card too
+
+	int part = dev - USB1;
+	PartitionHandle *handle = DeviceHandler::Instance()->GetUSBHandleFromPartition(part);
+	if (!handle)
+		return false;
+	if (hdd_sector_size[DeviceHandler::PartitionToUSBPort(part)] > BYTES_PER_SECTOR)
+		return false;
+
+	int portPart = DeviceHandler::PartitionToPortPartition(part);
+	if (handle->GetPartitionTableType(portPart) == GPT)
+		return false;
+	for (int i = 0; i < portPart; ++i)
+	{
+		if (strncmp(handle->GetFSName(i), "FAT32", 5) == 0)
+			return false;
+	}
+	return true;
+}
+
+int GameBooter::BootFriivolution(struct discHdr *gameHdr, bool showOptions)
+{
+	const char *LoaderName = "Friivolution";
+
+	if (!CheckAHBPROT())
+	{
+		WindowPrompt(tr("Error:"), fmt(tr("%s requires AHB access! Please launch USB Loader GX from HBC or from an updated channel or forwarder."), LoaderName), tr("OK"));
+		return -1;
+	}
+
+	// Path of the first file of the image, e.g. usb1:/wbfs/Game [ID]/ID.wbfs
+	const char *gamePath = strchr(gameHdr->path, '/');
+	const char *extension = strrchr(gameHdr->path, '.');
+	int dev = DeviceHandler::PathToDriveType(gameHdr->path);
+	if (!gamePath || !extension || dev < 0 || (strcasecmp(extension, ".wbfs") != 0 && strcasecmp(extension, ".iso") != 0))
+	{
+		WindowPrompt(tr("Error:"), tr("Friivolution can only load WBFS and ISO files."), tr("OK"));
+		return -1;
+	}
+	if (!IsFriivolutionPartition(dev))
+	{
+		WindowPrompt(tr("Error:"), tr("Friivolution needs the game to be on the first FAT32 partition of an MBR drive."), tr("OK"));
+		return -1;
+	}
+	if (strlen(gamePath) >= FRIIV_CFG_PATH_MAX)
+	{
+		WindowPrompt(tr("Error:"), tr("The path of this game is too long for Friivolution."), tr("OK"));
+		return -1;
+	}
+
+	// Installed next to the other apps, on the SD card or on the game's drive
+	const char *devices[2] = {DeviceName[SD], DeviceHandler::GetDevicePrefix(gameHdr->path)};
+	const char *files[2] = {"boot.elf", "boot.dol"};
+	char loaderDir[64];
+	char loaderPath[80];
+	bool found = false;
+	for (int i = 0; i < 2 && !found; ++i)
+	{
+		snprintf(loaderDir, sizeof(loaderDir), "%s:/apps/friivolution/", devices[i]);
+		for (int j = 0; j < 2 && !found; ++j)
+		{
+			snprintf(loaderPath, sizeof(loaderPath), "%s%s", loaderDir, files[j]);
+			found = CheckFile(loaderPath);
+		}
+	}
+	if (!found)
+	{
+		WindowPrompt(tr("Error:"), tr("Friivolution was not found. Copy it to /apps/friivolution/ on your SD card."), tr("OK"));
+		return -1;
+	}
+
+	// 1.00 ignores the arguments; 1.01 can't stop at the options
+	HomebrewXML meta((std::string(loaderDir) + "meta.xml").c_str());
+	if (strcmp(meta.GetVersion(), "1.00") == 0 || (showOptions && strcmp(meta.GetVersion(), "1.01") == 0))
+	{
+		WindowPrompt(tr("Error:"), tr("Please update Friivolution to version 1.02 or newer."), tr("OK"));
+		return -1;
+	}
+
+	FRIIV_CFG config;
+	memset(&config, 0, sizeof(config));
+	config.Magic = FRIIV_CFG_MAGIC;
+	config.Version = FRIIV_CFG_VERSION;
+	config.Flags = FRIIV_CFG_AUTO_BOOT;
+	if (dev != SD)
+		config.Flags |= FRIIV_CFG_GAME_USB;
+	if (showOptions)
+		config.Flags |= FRIIV_CFG_SHOW_OPTIONS;
+	memcpy(&config.GameID, gameHdr->id, 4);
+	strlcpy(config.GamePath, gamePath, sizeof(config.GamePath));
+
+	gprintf("Friivolution: %s, game %s, flags 0x%x\n", loaderPath, gameHdr->path, config.Flags);
+
+	u8 *buffer = NULL;
+	u32 filesize = 0;
+	LoadFileToMem(loaderPath, &buffer, &filesize);
+	if (!buffer)
+	{
+		WindowPrompt(tr("Error:"), fmt("%s: %s", tr("Could not read the file"), loaderPath), tr("OK"));
+		return -1;
+	}
+	FreeHomebrewBuffer();
+	CopyHomebrewMemory(buffer, 0, filesize);
+	free(buffer);
+
+	AddBootArgument(loaderPath);
+	AddBootArgument((char *)&config, sizeof(config));
+
+	return !(BootHomebrewFromMem() < 0);
 }
 
 int GameBooter::BootNintendont(struct discHdr *gameHdr)

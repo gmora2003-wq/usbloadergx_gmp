@@ -167,6 +167,13 @@ static const char * PrivServText[] =
 	trNOOP( "Custom" )
 };
 
+static const char * FriivolutionText[] =
+{
+	trNOOP( "OFF" ),
+	trNOOP( "Choose options" ),
+	trNOOP( "Launch directly" )
+};
+
 static const char blocked[22] =
 {
 	0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x28, 0x27, 0x29, 0x2A,
@@ -274,6 +281,11 @@ void GameLoadSM::SetOptionNames()
 	{
 		Options->SetName(Idx++, "%s", tr( "Alternate DOL" ));
 		Options->SetName(Idx++, "%s", tr( "Select DOL Offset" ));
+	}
+	//! Only for images; Friivolution opens the file itself
+	if (Header->type == TYPE_GAME_WII_IMG)
+	{
+		Options->SetName(Idx++, "%s", tr( "Riivolution Mods" ));
 	}
 }
 
@@ -479,6 +491,10 @@ void GameLoadSM::SetOptionValues()
 				Options->SetValue(Idx++, "%i", (int)GameConfig.alternatedolstart);
 		}
 	}
+
+	//! Settings: Riivolution Mods
+	if (Header->type == TYPE_GAME_WII_IMG)
+		Options->SetValue(Idx++, "%s", tr( FriivolutionText[GameConfig.Friivolution] ));
 }
 
 int GameLoadSM::GetMenuInternal()
@@ -803,6 +819,12 @@ int GameLoadSM::GetMenuInternal()
 				GameConfig.loadalternatedol = 0;
 			if (parentWindow) parentWindow->SetState(STATE_DEFAULT);
 		}
+	}
+
+	//! Settings: Riivolution Mods
+	if (Header->type == TYPE_GAME_WII_IMG && ret == ++Idx)
+	{
+		if (++GameConfig.Friivolution >= FRIIV_MAX) GameConfig.Friivolution = FRIIV_OFF;
 	}
 
 	SetOptionValues();
