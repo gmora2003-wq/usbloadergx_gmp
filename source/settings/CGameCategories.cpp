@@ -265,11 +265,7 @@ void CGameCategories::RemoveCategory(unsigned int id)
 
 void CGameCategories::RemoveGameCategories(const std::string &gameID)
 {
-	for (std::map<std::string, std::vector<unsigned int>>::iterator itr = List.begin(); itr != List.end(); itr++)
-	{
-		if (gameID == itr->first)
-			List.erase(itr);
-	}
+	List.erase(gameID);
 }
 
 void CGameCategories::RemoveCategory(const char *gameID, unsigned int id)
@@ -315,17 +311,14 @@ bool CGameCategories::isInCategory(const char *gameID, unsigned int id)
 	for (int i = 0; i < 6 && gameID[i] != 0; ++i)
 		gameID6.push_back(gameID[i]);
 
-	for (std::map<std::string, std::vector<unsigned int>>::iterator itr = GameCategories.List.begin(); itr != GameCategories.List.end(); itr++)
+	std::map<std::string, std::vector<unsigned int>>::iterator itr = GameCategories.List.find(gameID6);
+	if (itr == GameCategories.List.end())
+		return false;
+
+	for (u32 i = 0; i < itr->second.size(); ++i)
 	{
-		if (itr->first == gameID6)
-		{
-			for (u32 i = 0; i < itr->second.size(); ++i)
-			{
-				if (itr->second[i] == id)
-					return true;
-			}
-			break;
-		}
+		if (itr->second[i] == id)
+			return true;
 	}
 
 	return false;

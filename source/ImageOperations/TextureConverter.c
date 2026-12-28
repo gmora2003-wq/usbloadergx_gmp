@@ -523,20 +523,54 @@ u8 * GDImageToRGBA8(gdImagePtr * gdImg, int * w, int * h)
 	int x, y;
 	int pixel, offset;
 
-	for(y = 0; y < height; ++y)
+	if(gdImageTrueColor(*gdImg))
 	{
-		for(x = 0; x < width; ++x)
+		//! Write the 4x4 blocks in order. Width and height are always a multiple of 4 here.
+		u8 *dst = data;
+		int i, j;
+
+		for(y = 0; y < height; y += 4)
 		{
-			pixel = gdImageGetPixel(*gdImg, x, y);
+			for(x = 0; x < width; x += 4, dst += 64)
+			{
+				for(j = 0; j < 4; ++j)
+				{
+					const int *src = &gdImageTrueColorPixel(*gdImg, x, y+j);
 
-			a = 254 - 2*((u8)gdImageAlpha(*gdImg, pixel));
-			if(a == 254) a++;
+					for(i = 0; i < 4; ++i)
+					{
+						pixel = src[i];
 
-			offset = coordsRGBA8(x, y, width);
-			data[offset] = a;
-			data[offset+1] = (u8)gdImageRed(*gdImg, pixel);
-			data[offset+32] = (u8)gdImageGreen(*gdImg, pixel);
-			data[offset+33] = (u8)gdImageBlue(*gdImg, pixel);
+						a = 254 - 2*((u8)gdTrueColorGetAlpha(pixel));
+						if(a == 254) a++;
+
+						offset = (j*4 + i)*2;
+						dst[offset] = a;
+						dst[offset+1] = (u8)gdTrueColorGetRed(pixel);
+						dst[offset+32] = (u8)gdTrueColorGetGreen(pixel);
+						dst[offset+33] = (u8)gdTrueColorGetBlue(pixel);
+					}
+				}
+			}
+		}
+	}
+	else
+	{
+		for(y = 0; y < height; ++y)
+		{
+			for(x = 0; x < width; ++x)
+			{
+				pixel = gdImageGetPixel(*gdImg, x, y);
+
+				a = 254 - 2*((u8)gdImageAlpha(*gdImg, pixel));
+				if(a == 254) a++;
+
+				offset = coordsRGBA8(x, y, width);
+				data[offset] = a;
+				data[offset+1] = (u8)gdImageRed(*gdImg, pixel);
+				data[offset+32] = (u8)gdImageGreen(*gdImg, pixel);
+				data[offset+33] = (u8)gdImageBlue(*gdImg, pixel);
+			}
 		}
 	}
 

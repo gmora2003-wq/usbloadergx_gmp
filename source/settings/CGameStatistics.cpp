@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <algorithm>
 
 #include "CGameStatistics.h"
 #include "FileOperations/fileops.h"
@@ -20,34 +21,34 @@ CGameStatistics::~CGameStatistics()
 {
 }
 
+//! GameList is always kept sorted by game ID
+static bool CompareGameID(const GameStatus & game, const char * id)
+{
+	return (strncasecmp(game.id, id, 6) < 0);
+}
+
 GameStatus * CGameStatistics::GetGameStatus(const char * id) const
 {
 	if(!id)
 		return NULL;
 
-	for(u32 i = 0; i < GameList.size(); ++i)
-	{
-		if(strncasecmp(id, GameList[i].id, 6) == 0)
-		{
-			return (GameStatus *) &GameList[i];
-		}
-	}
+	auto game = std::lower_bound(GameList.begin(), GameList.end(), id, CompareGameID);
+	if(game != GameList.end() && strncasecmp(id, game->id, 6) == 0)
+		return (GameStatus *) &(*game);
 
 	return NULL;
 }
 
 bool CGameStatistics::AddGame(const GameStatus & NewGame)
 {
-	for(u32 i = 0; i < GameList.size(); ++i)
+	auto game = std::lower_bound(GameList.begin(), GameList.end(), NewGame.id, CompareGameID);
+	if(game != GameList.end() && strncasecmp(NewGame.id, game->id, 6) == 0)
 	{
-		if(strncasecmp(NewGame.id, GameList[i].id, 6) == 0)
-		{
-			memcpy(&GameList[i], &NewGame, sizeof(GameStatus));
-			return true;
-		}
+		*game = NewGame;
+		return true;
 	}
 
-	GameList.push_back(NewGame);
+	GameList.insert(game, NewGame);
 
 	return true;
 }

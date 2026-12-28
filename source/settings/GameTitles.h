@@ -1,6 +1,7 @@
 #ifndef GAMETDB_TITLES_H_
 #define GAMETDB_TITLES_H_
 
+#include <set>
 #include <string>
 #include <vector>
 #include <gctypes.h>
@@ -66,8 +67,15 @@ class CGameTitles
 	protected:
 		int GetMissingTitles(std::vector<std::string> &MissingTitles, std::vector<struct discHdr *> &headerlist);
 		void CleanTitles(std::vector<struct discHdr *> &headerlist);
+		//! Binary search by game ID, returns NULL if there is no such title
+		const GameTitle *FindTitle(const char *id) const;
 
+		//! Always kept sorted by game ID
 		std::vector<GameTitle> TitleList;
+		//! IDs that aren't in wiitdb.xml, so that it isn't reopened for them every time the list is filtered
+		std::set<std::string> NotInDatabase;
+		//! Database path and language that NotInDatabase is valid for
+		std::string NotInDatabaseKey;
 };
 
 extern CGameTitles GameTitles;

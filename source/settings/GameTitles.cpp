@@ -16,6 +16,20 @@ CGameTitles GameTitles;
 
 bool dbExists = false;
 
+static bool CompareTitleID(const GameTitle &title, const char *id)
+{
+	return (strncasecmp(title.GameID, id, 6) < 0);
+}
+
+const GameTitle *CGameTitles::FindTitle(const char *id) const
+{
+	auto game = std::lower_bound(TitleList.begin(), TitleList.end(), id, CompareTitleID);
+	if (game != TitleList.end() && strncasecmp(game->GameID, id, 6) == 0)
+		return &(*game);
+
+	return NULL;
+}
+
 void CGameTitles::SortTitleList()
 {
 	std::sort(TitleList.begin(), TitleList.end(), [](const GameTitle &x, const GameTitle &y)
@@ -27,19 +41,17 @@ void CGameTitles::SetGameTitle(const char *id, const char *title, char TitleType
 	if (!id || !title)
 		return;
 
-	for (u32 i = 0; i < TitleList.size(); ++i)
+	auto game = std::lower_bound(TitleList.begin(), TitleList.end(), id, CompareTitleID);
+	if (game != TitleList.end() && strncasecmp(game->GameID, id, 6) == 0)
 	{
-		if (strncasecmp(TitleList[i].GameID, id, 6) == 0)
-		{
-			TitleList[i].Title = title;
-			TitleList[i].Region = region;
-			if (ParentalRating != -1)
-				TitleList[i].ParentalRating = ParentalRating;
-			if (PlayersCount != 1)
-				TitleList[i].PlayersCount = PlayersCount;
-			TitleList[i].TitleType = TitleType;
-			return;
-		}
+		game->Title = title;
+		game->Region = region;
+		if (ParentalRating != -1)
+			game->ParentalRating = ParentalRating;
+		if (PlayersCount != 1)
+			game->PlayersCount = PlayersCount;
+		game->TitleType = TitleType;
+		return;
 	}
 
 	GameTitle newTitle;
@@ -50,7 +62,8 @@ void CGameTitles::SetGameTitle(const char *id, const char *title, char TitleType
 	newTitle.PlayersCount = PlayersCount;
 	newTitle.TitleType = TitleType;
 
-	TitleList.push_back(newTitle);
+	//! Insert at the sorted position, the lookups rely on it
+	TitleList.insert(game, newTitle);
 }
 
 const char *CGameTitles::GetTitle(const char *id, bool allow_access) const
@@ -102,13 +115,9 @@ char CGameTitles::GetTitleType(const char *id) const
 	if (!id)
 		return 0;
 
-	for (u32 i = 0; i < TitleList.size(); ++i)
-	{
-		if (strncasecmp(TitleList[i].GameID, id, 6) == 0)
-			return TitleList[i].TitleType;
-	}
+	const GameTitle *game = FindTitle(id);
 
-	return 0;
+	return game ? game->TitleType : 0;
 }
 
 const char *CGameTitles::GetRegion(const char *id) const
@@ -116,13 +125,9 @@ const char *CGameTitles::GetRegion(const char *id) const
 	if (!id || Settings.TitlesType != TITLETYPE_FROMWIITDB)
 		return "NULL";
 
-	for (u32 i = 0; i < TitleList.size(); ++i)
-	{
-		if (strncasecmp(TitleList[i].GameID, id, 6) == 0)
-			return TitleList[i].Region.c_str();
-	}
+	const GameTitle *game = FindTitle(id);
 
-	return "NULL";
+	return game ? game->Region.c_str() : "NULL";
 }
 
 int CGameTitles::GetParentalRating(const char *id) const
@@ -130,13 +135,9 @@ int CGameTitles::GetParentalRating(const char *id) const
 	if (!id)
 		return -1;
 
-	for (u32 i = 0; i < TitleList.size(); ++i)
-	{
-		if (strncasecmp(TitleList[i].GameID, id, 6) == 0)
-			return TitleList[i].ParentalRating;
-	}
+	const GameTitle *game = FindTitle(id);
 
-	return -1;
+	return game ? game->ParentalRating : -1;
 }
 
 int CGameTitles::GetPlayersCount(const char *id) const
@@ -144,13 +145,9 @@ int CGameTitles::GetPlayersCount(const char *id) const
 	if (!id)
 		return 1;
 
-	for (u32 i = 0; i < TitleList.size(); ++i)
-	{
-		if (strncasecmp(TitleList[i].GameID, id, 6) == 0)
-			return TitleList[i].PlayersCount;
-	}
+	const GameTitle *game = FindTitle(id);
 
-	return 1;
+	return game ? game->PlayersCount : 1;
 }
 
 void CGameTitles::SetDefault()
@@ -158,10 +155,14 @@ void CGameTitles::SetDefault()
 	TitleList.clear();
 	//! Free vector memory
 	std::vector<GameTitle>().swap(TitleList);
+	NotInDatabase.clear();
 }
 
 void CGameTitles::Reset()
 {
+	//! The database may have been replaced
+	NotInDatabase.clear();
+
 	if (TitleList.empty())
 		return;
 
@@ -230,6 +231,7 @@ u32 CGameTitles::ReadCachedTitles(const char *path)
 		TitleList[i].PlayersCount = CachedList[i].PlayersCount;
 		TitleList[i].TitleType = CachedList[i].TitleType;
 	}
+	SortTitleList();
 
 	return count;
 }
@@ -273,18 +275,13 @@ int CGameTitles::GetMissingTitles(std::vector<std::string> &MissingTitles, std::
 {
 	for (u32 i = 0; i < headerlist.size(); ++i)
 	{
-		bool found = false;
-		for (u32 n = 0; n < TitleList.size(); ++n)
-		{
-			if (strncasecmp(TitleList[n].GameID, (const char *)headerlist[i]->id, 6) == 0)
-			{
-				if (TitleList[n].TitleType >= TITLETYPE_FROMWIITDB)
-					found = true;
-				break;
-			}
-		}
-		if (!found /*&& !headerlist[i]->tid*/)
-			MissingTitles.push_back((std::string)(const char *)headerlist[i]->id);
+		const GameTitle *game = FindTitle((const char *)headerlist[i]->id);
+		if (game && game->TitleType >= TITLETYPE_FROMWIITDB)
+			continue;
+
+		std::string id((const char *)headerlist[i]->id);
+		if (NotInDatabase.find(id) == NotInDatabase.end())
+			MissingTitles.push_back(id);
 	}
 	return MissingTitles.size();
 }
@@ -294,18 +291,22 @@ void CGameTitles::CleanTitles(std::vector<struct discHdr *> &headerlist)
 	if (TitleList.empty())
 		return;
 
+	std::vector<const char *> ids;
+	ids.reserve(headerlist.size());
+	for (auto hdr : headerlist)
+		ids.push_back((const char *)hdr->id);
+
+	auto compareID = [](const char *a, const char *b)
+	{ return (strncasecmp(a, b, 6) < 0); };
+	std::sort(ids.begin(), ids.end(), compareID);
+
 	TitleList.erase(
 		std::remove_if(
 			TitleList.begin(),
 			TitleList.end(),
-			[&headerlist](const GameTitle &title)
+			[&ids, &compareID](const GameTitle &title)
 			{
-				for (auto hdr : headerlist)
-				{
-					if (strncasecmp(title.GameID, (const char *)hdr->id, 6) == 0)
-						return false;
-				}
-				return true;
+				return !std::binary_search(ids.begin(), ids.end(), (const char *)title.GameID, compareID);
 			}),
 		TitleList.end());
 }
@@ -323,6 +324,14 @@ void CGameTitles::LoadTitlesFromGameTDB(const char *path)
 	std::vector<struct discHdr *> headerlist;
 	if (!gameList.GetGameListHeaders(headerlist, MODE_ALL))
 		return;
+
+	//! Titles that weren't found have to be searched again with another database or language
+	std::string DatabaseKey = Filepath + "|" + Settings.db_language;
+	if (DatabaseKey != NotInDatabaseKey)
+	{
+		NotInDatabase.clear();
+		NotInDatabaseKey = DatabaseKey;
+	}
 
 	//! Removed unused cache titles and get the still missing ones
 	CleanTitles(headerlist);
@@ -346,7 +355,10 @@ void CGameTitles::LoadTitlesFromGameTDB(const char *path)
 		int PlayersCount = 1;
 
 		if (!XML_DB.GetTitle(MissingTitles[i].c_str(), Title))
+		{
+			NotInDatabase.insert(MissingTitles[i]);
 			continue;
+		}
 
 		// This change allows the game to be sorted correctly
 		if (Title.compare("Ōkami") == 0)

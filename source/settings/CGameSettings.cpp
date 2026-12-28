@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <algorithm>
 
 #include "CSettings.h"
 #include "CGameSettings.h"
@@ -44,6 +45,12 @@ CGameSettings::~CGameSettings()
 {
 }
 
+//! GameList is always kept sorted by game ID
+static bool CompareGameID(const GameCFG & game, const char * id)
+{
+	return (strncasecmp(game.id, id, 6) < 0);
+}
+
 GameCFG * CGameSettings::GetGameCFG(const char * id)
 {
 	if(!id)
@@ -52,11 +59,9 @@ GameCFG * CGameSettings::GetGameCFG(const char * id)
 		return &DefaultConfig;
 	}
 
-	for(u32 i = 0; i < GameList.size(); ++i)
-	{
-		if(strncasecmp(id, GameList[i].id, 6) == 0)
-			return &GameList[i];
-	}
+	auto game = std::lower_bound(GameList.begin(), GameList.end(), id, CompareGameID);
+	if(game != GameList.end() && strncasecmp(id, game->id, 6) == 0)
+		return &(*game);
 
 	memcpy(DefaultConfig.id, id, 6);
 
@@ -65,16 +70,14 @@ GameCFG * CGameSettings::GetGameCFG(const char * id)
 
 bool CGameSettings::AddGame(const GameCFG & NewGame)
 {
-	for(u32 i = 0; i < GameList.size(); ++i)
+	auto game = std::lower_bound(GameList.begin(), GameList.end(), NewGame.id, CompareGameID);
+	if(game != GameList.end() && strncasecmp(NewGame.id, game->id, 6) == 0)
 	{
-		if(strncasecmp(NewGame.id, GameList[i].id, 6) == 0)
-		{
-			GameList[i] = NewGame;
-			return true;
-		}
+		*game = NewGame;
+		return true;
 	}
 
-	GameList.push_back(NewGame);
+	GameList.insert(game, NewGame);
 
 	return true;
 }
