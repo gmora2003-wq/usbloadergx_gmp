@@ -347,7 +347,13 @@ uint16_t FreeTypeGX::drawText(int16_t x, int16_t y, int16_t z, const wchar_t *te
 {
 	if (!text) return 0;
 
-	uint16_t fullTextWidth = textWidth > 0 ? textWidth : getWidth(text, pixelSize);
+	//! The width is only needed for centered, right justified or styled text. Measuring the text also
+	//! sets the alignment of a font size that is used for the first time.
+	uint16_t fullTextWidth = textWidth;
+	if (fullTextWidth == 0 && ((textStyle & (FTGX_JUSTIFY_CENTER | FTGX_JUSTIFY_RIGHT | FTGX_STYLE_MASK))
+			|| ftgxAlign.find(pixelSize) == ftgxAlign.end()))
+		fullTextWidth = getWidth(text, pixelSize);
+
 	uint16_t x_pos = x, printed = 0;
 	uint16_t x_offset = 0, y_offset = 0;
 	GXTexObj glyphTexture;
@@ -361,6 +367,13 @@ uint16_t FreeTypeGX::drawText(int16_t x, int16_t y, int16_t z, const wchar_t *te
 	{
 		y_offset = getStyleOffsetHeight(textStyle, pixelSize);
 	}
+
+	//! Once per text is enough, the glyph textures don't change while it is drawn
+	GX_InvalidateTexAll();
+
+	GX_SetVtxDesc(GX_VA_POS, GX_DIRECT);
+	GX_SetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+	GX_SetVtxDesc(GX_VA_CLR0, GX_DIRECT);
 
 	int i = 0;
 
@@ -535,6 +548,7 @@ void FreeTypeGX::getOffset(const wchar_t *text, int16_t pixelSize, uint16_t widt
  * Copies the supplied texture quad to the EFB.
  *
  * This routine uses the in-built GX quad builder functions to define the texture bounds and location on the EFB target.
+ * The caller has to set the vertex descriptor and invalidate the texture cache first.
  *
  * @param texObj	A pointer to the glyph's initialized texture object.
  * @param texWidth  The pixel width of the texture object.
@@ -547,11 +561,6 @@ void FreeTypeGX::copyTextureToFramebuffer(GXTexObj *texObj, f32 texWidth, f32 te
 		int16_t screenY, int16_t screenZ, GXColor color)
 {
 	GX_LoadTexObj(texObj, GX_TEXMAP0);
-	GX_InvalidateTexAll();
-
-	GX_SetVtxDesc(GX_VA_POS, GX_DIRECT);
-	GX_SetVtxDesc(GX_VA_TEX0, GX_DIRECT);
-	GX_SetVtxDesc(GX_VA_CLR0, GX_DIRECT);
 
 	GX_Begin(GX_QUADS, this->vertexIndex, 4);
 	GX_Position3s16(screenX, screenY, screenZ);
