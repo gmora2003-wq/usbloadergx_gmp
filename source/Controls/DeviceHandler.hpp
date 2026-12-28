@@ -80,6 +80,10 @@ class DeviceHandler
 
 		//! Individual Mounts/UnMounts...
 		bool MountSD();
+		//! MountSD with a few retries, for startup. Notes every attempt.
+		bool MountSDRetry(const char *when, int attempts);
+		//! Write the notes to <path>sd_log.txt
+		static void SaveSDLog(const char *path);
 		bool MountAllUSB(bool spinUp = true);
 		bool MountUSBPort1(bool spinUp = true);
 		bool SD_Inserted() { if(sd) return sd->IsInserted(); return false; }

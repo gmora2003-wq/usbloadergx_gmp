@@ -31,7 +31,12 @@
 #include <sdcard/wiisd_io.h>
 #include <sdcard/gcsd.h>
 #include "DeviceHandler.hpp"
+#include <stdarg.h>
+#include <stdio.h>
+#include <string>
 #include "usbloader/wbfs.h"
+#include "utils/timer.h"
+#include "gecko.h"
 #include "system/IosLoader.h"
 
 DeviceHandler *DeviceHandler::instance = NULL;
@@ -156,6 +161,77 @@ bool DeviceHandler::MountSD()
 	}
 
 	return false;
+}
+
+static std::string SDLog;
+
+static void NoteSD(const char *format, ...)
+{
+	char line[160];
+	va_list va;
+	va_start(va, format);
+	vsnprintf(line, sizeof(line), format, va);
+	va_end(va);
+	gprintf("%s", line);
+	if (SDLog.size() < 4096)
+		SDLog += line;
+}
+
+// What IOS itself says about the slot, while nobody has it open.
+// Status bits: 0x1 card inserted, 0x10000 initialized, 0x100000 SDHC.
+static void NoteSlotStatus()
+{
+	static char slot[] ATTRIBUTE_ALIGN(32) = "/dev/sdio/slot0";
+	static u32 status[8] ATTRIBUTE_ALIGN(32);
+	s32 fd = IOS_Open(slot, 1);
+	if (fd < 0)
+	{
+		NoteSD("  slot does not open (%d)\n", (int)fd);
+		return;
+	}
+	status[0] = 0;
+	s32 ret = IOS_Ioctl(fd, 0x0B, NULL, 0, status, 4); // get status
+	u32 before = status[0];
+	status[0] = 0;
+	s32 reset = IOS_Ioctl(fd, 0x04, NULL, 0, status, 4); // reset card
+	u32 card = status[0];
+	status[0] = 0;
+	IOS_Ioctl(fd, 0x0B, NULL, 0, status, 4);
+	NoteSD("  status %08x (%d), reset %d -> %08x, status %08x\n", (unsigned)before, (int)ret, (int)reset, (unsigned)card, (unsigned)status[0]);
+	IOS_Close(fd);
+}
+
+bool DeviceHandler::MountSDRetry(const char *when, int attempts)
+{
+	Timer timer;
+	for (int i = 1; i <= attempts; ++i)
+	{
+		UnMountSD();
+		if (MountSD())
+		{
+			NoteSD("%s: IOS%d r%d, SD mounted on attempt %d, %u ms\n", when, (int)IOS_GetVersion(), (int)IOS_GetRevision(), i, (unsigned)(timer.elapsed() * 1000.f));
+			return true;
+		}
+		// sd is only kept when the card could be read but nothing on it mounted
+		NoteSD("%s: IOS%d r%d, attempt %d failed (%s), %u ms\n", when, (int)IOS_GetVersion(), (int)IOS_GetRevision(), i,
+			   sd ? sd->GetFSName(0) : "no partitions read", (unsigned)(timer.elapsed() * 1000.f));
+		UnMountSD();
+		NoteSlotStatus();
+		if (i < attempts)
+			usleep(200000);
+	}
+	return false;
+}
+
+void DeviceHandler::SaveSDLog(const char *path)
+{
+	if (SDLog.empty())
+		return;
+	FILE *file = fopen((std::string(path) + "sd_log.txt").c_str(), "w");
+	if (!file)
+		return;
+	fwrite(SDLog.c_str(), 1, SDLog.size(), file);
+	fclose(file);
 }
 
 static inline bool USBSpinUp()

@@ -346,6 +346,10 @@ int StartUpProcess::Execute(bool quickGameBoot, bool isBadBoot)
 	// Setup the pads
 	SetupPads();
 
+	// The SD card first: its settings are the ones to use when there are some
+	SetTextf("Initializing SD card\n");
+	bool SDSuccess = DeviceHandler::Instance()->MountSDRetry("before USB", 3);
+
 	// Do not mount USB if not needed. USB is not available with Wii U WiiVC injected channel
 	bool USBSuccess = false;
 	if (!isWiiVC && !Settings.SDMode)
@@ -359,12 +363,15 @@ int StartUpProcess::Execute(bool quickGameBoot, bool isBadBoot)
 		}
 	}
 
-	// Mount the SD card
-	SetTextf("Initializing SD card\n");
-	DeviceHandler::Instance()->MountSD();
+	if (!SDSuccess)
+	{
+		SetTextf("Initializing SD card again\n");
+		DeviceHandler::Instance()->MountSDRetry("after USB", 3);
+	}
 
 	SetTextf("Loading config files\n");
 	gprintf("\tLoading config...%s\n", Settings.Load() ? "done" : "failed");
+	DeviceHandler::SaveSDLog(Settings.ConfigPath);
 	gprintf("\tLoading language...%s\n", Settings.LoadLanguage(Settings.language_path, CONSOLE_DEFAULT) ? "done" : "failed");
 	gprintf("\tLoading game settings...%s\n", GameSettings.Load(Settings.ConfigPath) ? "done" : "failed");
 	gprintf("\tLoading game statistics...%s\n", GameStatistics.Load(Settings.ConfigPath) ? "done" : "failed");
