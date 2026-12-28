@@ -1,6 +1,6 @@
 #include "GUI/gui.h"
+#include "GUI/CoverCache.hpp"
 #include "usbloader/disc.h"
-#include "FileOperations/fileops.h"
 #include "settings/CSettings.h"
 #include "themes/CTheme.h"
 
@@ -27,23 +27,14 @@ GuiImageData *LoadCoverImage(struct discHdr *header, bool Prefere3D, bool noCove
 		//Load full id image
 		snprintf(Path, sizeof(Path), "%s%s.png", coverPath, IDfull);
 
-		if (!CheckFile(Path))
-		{
-			snprintf(Path, sizeof(Path), "%s%s.png", coverPath, ID3);
-			if (!CheckFile(Path))
-				continue;
-		}
-
-		delete Cover;
-		Cover = new (std::nothrow) GuiImageData(Path);
+		Cover = CoverCache::Load(Path);
 		//Load short id image
-		if (!Cover || !Cover->GetImage())
+		if (!Cover)
 		{
 			snprintf(Path, sizeof(Path), "%s%s.png", coverPath, ID3);
-			delete Cover;
-			Cover = new (std::nothrow) GuiImageData(Path);
+			Cover = CoverCache::Load(Path);
 		}
-		if (Cover && Cover->GetImage())
+		if (Cover)
 			break;
 	}
 	//Load no image

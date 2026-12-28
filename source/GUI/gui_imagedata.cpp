@@ -85,6 +85,22 @@ GuiImageData::GuiImageData(const u8 * img, int imgSize, bool cache)
 	}
 }
 
+GuiImageData::GuiImageData(const u8 * texture, u32 textureSize, int w, int h, u8 textureFormat)
+{
+	width = 0;
+	height = 0;
+	format = textureFormat;
+
+	data = (u8 *) memalign(32, textureSize);
+	if(!data)
+		return;
+
+	memcpy(data, texture, textureSize);
+	DCFlushRange(data, textureSize);
+	width = w;
+	height = h;
+}
+
 /**
  * Destructor for the GuiImageData class.
  */

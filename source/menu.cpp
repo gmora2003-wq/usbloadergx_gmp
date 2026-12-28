@@ -31,6 +31,7 @@
 #include "mload/mload_modules.h"
 #include "audio.h"
 #include "gecko.h"
+#include "GUI/CoverCache.hpp"
 #include "menu.h"
 #include "sys.h"
 #include "wpad.h"
@@ -167,6 +168,8 @@ int MainMenu(int menu)
 	currentMenu = menu;
 
 	InitNetworkThread();
+
+	CoverCache::Init();
 
 	InitGUIThreads();
 

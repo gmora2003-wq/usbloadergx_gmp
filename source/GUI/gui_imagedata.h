@@ -39,6 +39,9 @@ class GuiImageData
 		GuiImageData(const u8 * img, int imgSize, bool cache = true);
 		//!Overload
 		GuiImageData(const char * filepath);
+		//!Overload
+		//!Copies an already converted texture
+		GuiImageData(const u8 * texture, u32 textureSize, int w, int h, u8 textureFormat);
 		//!Destructor
 		~GuiImageData();
 		//!Gets a pointer to the image data

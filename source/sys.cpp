@@ -4,6 +4,7 @@
 #include "mload/mload.h"
 #include "memory/memory.h"
 #include "banner/BannerAsync.h"
+#include "GUI/CoverCache.hpp"
 #include "Controls/DeviceHandler.hpp"
 #include "FileOperations/fileops.h"
 #include "homebrewboot/BootHomebrew.h"
@@ -122,6 +123,7 @@ void AppCleanUp(void)
 
 	ShutdownAudio();
 
+	CoverCache::Shutdown();
 	ResourceManager::DestroyInstance();
 
 	if (shutdown)
