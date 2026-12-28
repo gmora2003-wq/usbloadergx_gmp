@@ -2586,3 +2586,6 @@ msgstr "Actualiza Friivolution a la versión 1.02 o posterior."
 
 msgid "Could not read the file"
 msgstr "No se pudo leer el archivo"
+
+msgid "The SD card can't be read. Riivolution mods are loaded from it, so insert it and try again."
+msgstr "No se puede leer la tarjeta SD. Los mods de Riivolution se cargan desde ella: insértala e inténtalo de nuevo."

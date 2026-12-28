@@ -1375,6 +1375,16 @@ int GameBooter::BootFriivolution(struct discHdr *gameHdr, bool showOptions)
 		return -1;
 	}
 
+	// The mods are on the SD card. It may have been inserted, or taken out and put
+	// back, after the loader started; mount it again if it doesn't answer.
+	if (!CheckFile("sd:/apps") && !Settings.SDMode)
+	{
+		gprintf("Friivolution: SD card not readable, mounting it again\n");
+		DeviceHandler::Instance()->UnMountSD();
+		DeviceHandler::Instance()->MountSD();
+	}
+	bool sdReadable = CheckFile("sd:/apps");
+
 	// Installed next to the other apps, on the SD card or on the game's drive
 	const char *devices[2] = {DeviceName[SD], DeviceHandler::GetDevicePrefix(gameHdr->path)};
 	const char *files[2] = {"boot.elf", "boot.dol"};
@@ -1389,6 +1399,11 @@ int GameBooter::BootFriivolution(struct discHdr *gameHdr, bool showOptions)
 			snprintf(loaderPath, sizeof(loaderPath), "%s%s", loaderDir, files[j]);
 			found = CheckFile(loaderPath);
 		}
+	}
+	if (!sdReadable)
+	{
+		WindowPrompt(tr("Error:"), tr("The SD card can't be read. Riivolution mods are loaded from it, so insert it and try again."), tr("OK"));
+		return -1;
 	}
 	if (!found)
 	{
